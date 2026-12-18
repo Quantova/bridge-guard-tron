@@ -1,0 +1,42 @@
+{
+  "name": "@quantovainc/bridge-guard-tron",
+  "version": "0.1.0",
+  "description": "Post-quantum committee bridge guard for TRON. LMS hash-based attestations over Merkle batch roots, verified on the TVM.",
+  "license": "Apache-2.0 OR MIT",
+  "author": "Paul O'Neil, founder of Quantova",
+  "type": "module",
+  "files": [
+    "src",
+    "kit",
+    "js",
+    "foundry.toml",
+    "NOTICE",
+    "AUTHORS",
+    "LICENSE-APACHE",
+    "LICENSE-MIT"
+  ],
+  "scripts": {
+    "build": "forge build --evm-version istanbul",
+    "test:anvil": "node js/anvil-test.mjs",
+    "demo:nile": "node js/nile.mjs"
+  },
+  "dependencies": {
+    "ethers": "6.17.0"
+  },
+  "optionalDependencies": {
+    "tronweb": "6.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Quantova/bridge-guard-tron"
+  },
+  "keywords": [
+    "tron",
+    "tvm",
+    "post-quantum",
+    "lms",
+    "rfc8554",
+    "bridge",
+    "committee"
+  ]
+}
