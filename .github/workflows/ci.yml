@@ -1,0 +1,41 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-prove:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Build contracts for the TVM
+        run: forge build --evm-version istanbul
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: LMS verifier against the RFC 8554 vectors
+        working-directory: kit
+        run: python3 tests/rfc_vectors.py
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install JavaScript dependencies
+        run: npm install
+
+      - name: Full committee flow on a local EVM
+        run: |
+          anvil --silent --port 8545 &
+          for i in $(seq 1 30); do cast block-number --rpc-url http://127.0.0.1:8545 && break || sleep 1; done
+          node js/anvil-test.mjs
