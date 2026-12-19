@@ -63,6 +63,61 @@ with `reconfigure` once the current majority signs the new configuration. Two
 modes are offered, a hybrid mode that also checks an ECDSA signature per signer
 and a post quantum mode that rests on LMS alone.
 
+## The stateless post quantum mode
+
+`src/BridgeGuardPQ.sol` is a second guard that keeps the same committee and
+binding model but uses SLH-DSA-SHA2-128s, the stateless hash based signature from
+FIPS 205, in place of LMS. A committee member is a 32 byte public key, each member
+signs the same domain bound root digest, and the guard verifies every attestation
+through the TRON TIP-899 precompile `VerifySlhDsaSha2128s` at `0x0200001b` rather
+than in Solidity.
+
+Stateless matters for a committee. LMS is one time per leaf, so a signer must
+track used leaves and never reuse one, and a tree signs only a fixed number of
+times. SLH-DSA has no such state, so redundant and failover signers are safe and a
+key never runs out. The cost is a larger signature, 7856 bytes against the LMS
+leaf, which is fine for a root that is approved rarely.
+
+The guard fails closed. A signature that does not verify, a committee short of a
+strict majority, a revoked root, a root inside its minimum age, and a precompile
+that is not active all leave the root unusable, and nothing approves a root on a
+result the guard did not read as a one word. The mode rides on the TIP-899
+governance proposal `ALLOW_TVM_SLH_DSA`, number 1003, so a guard is live on a
+network once that proposal is active. It is the subject of a TRON improvement
+proposal that builds on TIP-899 and the TRON member of the same family as ERC-8443.
+
+### Proven
+
+- The committee tool signs the exact digest the contract computes, checked byte
+  for byte against the on chain encoder.
+- A frozen corpus of OpenSSL produced SLH-DSA-SHA2-128s signatures verifies under
+  BouncyCastle 1.84, the library the TIP-899 precompile runs, and the two
+  libraries agree in both directions.
+- The guard logic, quorum, order, unknown signer, bad signature, fail closed,
+  minimum age, inclusion, revocation, committee rotation with a possession proof
+  and hybrid mode, passes against the precompile ABI on a local EVM, and every
+  rejection reverts.
+
+### Benchmark
+
+Measured in the precompile engine, BouncyCastle 1.84.
+
+| scheme | public key | signature | sign off chain | verify |
+|--------|-----------|-----------|----------------|--------|
+| SLH-DSA-SHA2-128s | 32 B | 7856 B | about 0.5 s | about 0.5 ms |
+| SLH-DSA-SHA2-128f | 32 B | 17088 B | about 24 ms | about 1.5 ms |
+
+128s is the smaller signature and the faster verify, so it is the right choice on
+chain. On chain cost for a committee of three with a threshold of two is 60000
+energy plus the two signatures as calldata.
+
+Run the conformance and the full SLH-DSA committee flow.
+
+```
+cd kit/pq && BC_JAR=<path to bcprov-jdk18on-1.84.jar> python3 conformance.py
+node js/pq-anvil-test.mjs
+```
+
 ## Live on Nile
 
 Deployed and exercised on the TRON Nile testnet, verifiable by anyone.

@@ -26,6 +26,19 @@ jobs:
         working-directory: kit
         run: python3 tests/rfc_vectors.py
 
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: SLH DSA conformance against BouncyCastle 1.84
+        working-directory: kit/pq
+        run: |
+          curl -sSLo bcprov.jar https://repo1.maven.org/maven2/org/bouncycastle/bcprov-jdk18on/1.84/bcprov-jdk18on-1.84.jar
+          javac -cp bcprov.jar BCTool.java
+          BC_JAR=$PWD/bcprov.jar python3 conformance.py
+
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
@@ -34,8 +47,9 @@ jobs:
       - name: Install JavaScript dependencies
         run: npm install
 
-      - name: Full committee flow on a local EVM
+      - name: Committee flows on a local EVM
         run: |
           anvil --silent --port 8545 &
           for i in $(seq 1 30); do cast block-number --rpc-url http://127.0.0.1:8545 && break || sleep 1; done
           node js/anvil-test.mjs
+          node js/pq-anvil-test.mjs
